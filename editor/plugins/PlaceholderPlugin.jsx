@@ -54,7 +54,8 @@ export default function PlaceholderPlugin() {
     const paint = (editorState) => {
       const next = new Map();
       editorState.read(() => {
-        const isEmptyPage = $getRoot().getTextContent().trim() === '';
+        // The Outreach footer doesn't count as content
+        const isEmptyPage = $getRoot().getChildren().every((n) => n.getType() === 'email-footer' || n.getTextContent().trim() === '');
         const blocks = $collectEmptyBlocks();
         const hinted = !EMPTY_PAGE_ONLY
           ? blocks

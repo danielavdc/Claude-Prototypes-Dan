@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import emptyTemplateIllustration from './assets/empty-template.svg';
 import InboxSimulator, { EMAIL_WIDTHS } from './InboxSimulator';
 import EmailLayoutMenu from './toolbar/EmailLayoutMenu';
+import FooterPlugin, { FooterNode } from './EmailFooter';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
@@ -102,7 +103,8 @@ const TRANSFORMERS = [
   STRIKETHROUGH,
 ];
 
-const SAMPLE_VALUES = { first_name: 'Alex', last_name: 'Morgan', outlet: 'The Daily Tech' };
+// recipient_email matches the Send simulation's recipient (footer)
+const SAMPLE_VALUES = { recipient_email: 'alex.morgan@example.com', first_name: 'Alex', last_name: 'Morgan', outlet: 'The Daily Tech' };
 
 const theme = {
   paragraph: 'te-p',
@@ -470,7 +472,7 @@ function MessageSettings({ sender, setSender, subject, setSubject }) {
 
 /* ---------- Editor card ---------- */
 
-function EditorCard({ mode, device, canvasElem, layout, onLayoutChange }) {
+function EditorCard({ mode, device, canvasElem, layout, onLayoutChange, outreach, onToast }) {
   const [anchorElem, setAnchorElem] = useState(null);
   const [slotElem, setSlotElem] = useState(null);
   const mobile = mode === 'preview' && device === 'mobile';
@@ -525,6 +527,7 @@ function EditorCard({ mode, device, canvasElem, layout, onLayoutChange }) {
           />
         )}
         <AddElementPlugin />
+        <FooterPlugin enabled={outreach} anchorElem={anchorElem} onToast={onToast} />
       </div>
       {mode === 'preview' && <PreviewPane />}
     </div>
@@ -567,7 +570,7 @@ export default function TemplateEditor() {
   const initialConfig = {
     namespace: 'OutreachTemplate',
     theme,
-    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, HorizontalRuleNode, TableNode, TableRowNode, TableCellNode, ImageNode, BlockImageNode, LayoutContainerNode, LayoutItemNode, VariableNode],
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, HorizontalRuleNode, TableNode, TableRowNode, TableCellNode, ImageNode, BlockImageNode, LayoutContainerNode, LayoutItemNode, VariableNode, FooterNode],
     editorState: draft || $initialContent,
     html: { import: HTML_IMPORT, export: HTML_EXPORT },
     onError(error) {
@@ -649,7 +652,15 @@ export default function TemplateEditor() {
           {outreach && <MessageSettings sender={sender} setSender={setSender} subject={subject} setSubject={setSubject} />}
           <section className="te-frame te-message">
             <CanvasBar flow={flow} mode={editorMode} onModeChange={setMode} device={device} onDeviceChange={setDevice} />
-            <EditorCard mode={editorMode} device={device} canvasElem={canvasElem} layout={layout} onLayoutChange={setLayout} />
+            <EditorCard
+              mode={editorMode}
+              device={device}
+              canvasElem={canvasElem}
+              layout={layout}
+              onLayoutChange={setLayout}
+              outreach={outreach}
+              onToast={setToast}
+            />
           </section>
         </main>
 

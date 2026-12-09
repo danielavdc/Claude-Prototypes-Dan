@@ -44,7 +44,7 @@ function StaticHandles({ anchorElem }) {
       keys
         .map((key) => {
           const el = editor.getElementByKey(key);
-          if (!el) return null;
+          if (!el || el.hasAttribute('data-footer')) return null; // the Outreach footer can't be moved
           const r = el.getBoundingClientRect();
           // Same centring rule Lexical uses: first line if it has a numeric line-height, else the whole block.
           let line = parseInt(getComputedStyle(el).lineHeight, 10);
