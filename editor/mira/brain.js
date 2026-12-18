@@ -181,89 +181,245 @@ function partsFromDocument(doc) {
   const dom = new DOMParser().parseFromString(doc.html, 'text/html');
   const q = (sel) => [...dom.querySelectorAll(sel)];
   const plain = (el) => el.textContent.replace(/\s+/g, ' ').trim();
-  let title = dom.querySelector('h1, h2, h3')?.textContent.trim() || null;
+  const titleCase = (s) => s.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(Of|The|And|For|De|La|El|Y)\b/g, (w) => w.toLowerCase());
+  const consumed = new Set();
+  const use = (...els) => els.forEach((e) => e && consumed.add(e));
+  const isUsed = (el) => {
+    for (let n = el; n; n = n.parentElement) if (consumed.has(n)) return true;
+    return false;
+  };
+  const NAME_IS = /^\p{Lu}[\p{L}\d&.'’-]+(?:\s+\p{Lu}[\p{L}\d&.'’-]+){0,3}\s+(?:is|are|es|son)\s+(?:a|an|the|una?|el|la)\b/u;
+
+  // 1. Figures in a one-row table ("22% | would consider…") → Key facts rows
+  const facts = [];
+  q('table').forEach((t) => {
+    const rows = t.querySelectorAll('tr');
+    if (rows.length !== 1 || t.querySelector('th')) return;
+    const cells = [...rows[0].querySelectorAll('td')].filter((c) => plain(c));
+    if (cells.length >= 2 && cells.every((c) => /^[\d$€£]/.test(plain(c)))) {
+      cells.forEach((c) => {
+        const ps = [...c.querySelectorAll('p')].map(plain).filter(Boolean);
+        const [num, ...rest] = ps.length > 1 ? ps : plain(c).split(/\s+(?=\p{Ll})/u);
+        facts.push([num, esc(rest.join(' '))]);
+      });
+      use(t);
+    }
+  });
+  // 2. Layout tables (one row, cells holding blocks) → their content flows in order
+  q('table').forEach((t) => {
+    if (isUsed(t)) return;
+    const rows = t.querySelectorAll('tr');
+    if (rows.length !== 1 || t.querySelector('th')) return;
+    const cells = [...rows[0].querySelectorAll('td')].filter((c) => plain(c) || c.querySelector('img'));
+    if (!cells.length) return;
+    const hasBlocks = cells.some((c) => c.querySelector('ul, ol, img, table') || c.querySelectorAll('p').length > 1);
+    if (!hasBlocks) return;
+    const frag = dom.createDocumentFragment();
+    cells.forEach((c) => {
+      const d = dom.createElement('div');
+      d.className = 'te-cell';
+      while (c.firstChild) d.appendChild(c.firstChild);
+      frag.appendChild(d);
+    });
+    t.replaceWith(frag);
+  });
+  // 3. A single-cell table holding just a link (call to action) → a paragraph with the link
+  q('table').forEach((t) => {
+    if (isUsed(t)) return;
+    const cells = t.querySelectorAll('td, th');
+    const a = cells.length === 1 && cells[0].querySelector('a');
+    if (a && plain(cells[0]).length < 80) {
+      const pEl = dom.createElement('p');
+      pEl.innerHTML = a.outerHTML;
+      t.replaceWith(pEl);
+    }
+  });
+  // 4. "About <company>" and "Media contact" blocks (headings or label paragraphs, also inside cells)
+  let about = null;
+  let company = null;
+  let contact = null;
+  q('p, h1, h2, h3, h4').forEach((el) => {
+    const t = plain(el);
+    if (!about && /^(about|acerca de|sobre)\b/i.test(t) && t.length < 80 && !/[.!?]$/.test(t)) {
+      const name = t.replace(/^(about|acerca de|sobre)\s+(the\s+)?/i, '').replace(/[.:]$/, '').trim();
+      company = name ? (name === name.toUpperCase() ? titleCase(name) : name) : null;
+      let n = el.nextElementSibling;
+      while (n && n.tagName !== 'P') n = n.nextElementSibling;
+      if (n && plain(n).length > 40) {
+        about = n.innerHTML.trim();
+        use(el, n);
+      }
+    } else if (!contact && /^(media|press) contacts?\b/i.test(t) && t.length < 40) {
+      const ps = [];
+      for (let n = el.nextElementSibling; n && n.tagName === 'P' && ps.length < 5; n = n.nextElementSibling) ps.push(n);
+      const vals = ps.map(plain).filter(Boolean);
+      const words = vals.filter((v) => !/@|\d{3}/.test(v));
+      contact = { name: words[0] || null, role: words[1] || null, email: vals.find((v) => /@/.test(v)) || null, phone: vals.find((v) => /\d{3}/.test(v) && !/@/.test(v)) || null };
+      use(el, ...ps);
+    }
+  });
+
+  // 5. Title, dateline, sub-headline, greeting, quotes, notes; the rest is body
+  const titleEl = dom.querySelector('h1, h2, h3');
+  let title = titleEl ? plain(titleEl) : null;
+  if (titleEl) use(titleEl);
+  const firstImg = dom.querySelector('img');
+  if (firstImg && titleEl && firstImg.compareDocumentPosition(titleEl) & Node.DOCUMENT_POSITION_FOLLOWING) use(firstImg.closest('p') || firstImg); // banner: the Template brings its own header
+  let dateline = null;
   let subtitle = null;
   let greeting = null;
-  let about = null;
   let signoff = false;
-  const facts = []; // [label, html] from "What: …" style lines
+  const notes = [];
   const quotes = [];
-  const body = []; // remaining paragraphs (html), in order
-  const bullets = q('li').map((li) => li.innerHTML.trim()).filter(Boolean);
-  const table = dom.querySelector('table')?.outerHTML || null;
-  const images = q('img').map((img) => img.outerHTML);
-  const bq = dom.querySelector('blockquote');
-  if (bq) quotes.push({ text: bq.textContent.trim(), by: null });
-
-  // An "About <company>" heading → boilerplate is the paragraph after it
-  const aboutHead = q('h1, h2, h3').find((h) => /^about\b/i.test(h.textContent.trim()));
-  let aboutPara = null;
-  if (aboutHead) {
-    let n = aboutHead.nextElementSibling;
-    while (n && n.tagName !== 'P') n = n.nextElementSibling;
-    aboutPara = n;
-  }
-
-  const paras = q('p').filter((p) => !p.closest('table, li, blockquote') && plain(p).length > 0);
-  paras.forEach((p, idx) => {
-    const t = plain(p);
-    const html = p.innerHTML.trim();
-    if (p === aboutPara) {
-      about = html;
-      return;
+  const body = [];
+  const paras = q('p').filter((p) => !p.closest('li, blockquote, table') && plain(p).length > 0 && !isUsed(p));
+  for (let i = 0; i < paras.length; i++) {
+    const pEl = paras[i];
+    if (isUsed(pEl)) continue;
+    const t = plain(pEl);
+    const html = pEl.innerHTML.trim();
+    if (/^(for immediate release|embargoed|press release|news release|media alert|comunicado de prensa)\b/i.test(t) && t.length < 90) {
+      dateline = t;
+      use(pEl);
+      continue;
     }
-    // Unstyled documents: a short first line without a final period is the headline, a short second one the sub-headline
-    if (!title && idx === 0 && t.length < 140 && !/[.!?]$/.test(t)) {
+    if (!title && body.length === 0 && t.length < 140 && !/[.!?]$/.test(t)) {
       title = t;
-      return;
+      use(pEl);
+      continue;
     }
-    if (title && !subtitle && body.length === 0 && idx <= 1 && t.length < 200 && !/^(hi|hello|dear|hola)\b/i.test(t) && !/:\s/.test(t)) {
+    if (title && !subtitle && body.length === 0 && t.length < 220 && !/^(hi|hello|dear|hey|hola|estimad)/i.test(t) && !/:\s/.test(t) && (/^<em>/.test(html) || splitSentences(t).length <= 1)) {
       subtitle = html;
-      return;
+      use(pEl);
+      continue;
     }
     if (/^(hi|hello|dear|hey|hola|estimad)/i.test(t) && t.length < 60) {
       greeting = html;
-      return;
+      use(pEl);
+      continue;
     }
     if (/^(best regards|kind regards|regards|sincerely|thanks|thank you|cheers|un saludo|atentamente)\b/i.test(t) && t.length < 60) {
       signoff = true;
-      return;
+      use(pEl);
+      continue;
+    }
+    if (/^(table|figure|chart|image|photo|source|illustrative|fuente|tabla|figura)\b\s*\d*[.:]?/i.test(t) && t.length < 160) {
+      use(pEl); // caption
+      continue;
+    }
+    if (t.length <= 40 && t === t.toUpperCase() && /\p{L}/u.test(t) && !/[.!?]$/.test(t)) {
+      use(pEl); // an all-caps label ("KEY FINDINGS") above a list or block
+      continue;
+    }
+    if (/^(methodology|metodología|note|notes|disclaimer)\b[.:]/i.test(t)) {
+      notes.push(html);
+      use(pEl);
+      continue;
     }
     const fact = /^(What|When|Where|Who|Why it matters|Why|How|Cost|Price|Contact|Qué|Cuándo|Dónde|Quién|Por qué)\s*:\s*(.+)$/i.exec(t);
     if (fact) {
       facts.push([cap(fact[1]), esc(trimEnd(fact[2]))]);
-      return;
+      use(pEl);
+      continue;
     }
-    const quote = /^[“"](.{15,}?)[”"]\s*(?:[—–-]\s*)?(.*)$/.exec(t);
+    // A full quotation on its own: attribution inline (— Name) or in the next short paragraphs (name, role)
+    const quote = /^[“"](.{15,}?)[”"]\s*(?:[—–-]\s*(.{0,90}))?$/.exec(t);
     if (quote) {
-      quotes.push({ text: quote[1], by: quote[2].replace(/^(said|says)\s+/i, '').trim() || null });
-      return;
+      let by = quote[2]?.replace(/^(said|says|dijo)\s+/i, '').trim() || null;
+      if (!by) {
+        const n1 = paras[i + 1];
+        const n2 = paras[i + 2];
+        if (n1 && plain(n1).length < 60 && !/[.!?]$/.test(plain(n1)) && !/^(hi|hello|dear)/i.test(plain(n1))) {
+          by = plain(n1);
+          use(n1);
+          if (n2 && plain(n2).length < 90 && /^(director|head|ceo|cfo|cto|coo|founder|co-founder|president|vp|vice|chief|manager|lead|partner|professor|dr\.|senior|general|chair|spokesperson|analyst|editor)/i.test(plain(n2))) {
+            by += `, ${plain(n2)}`;
+            use(n2);
+          }
+        }
+      }
+      quotes.push({ text: quote[1], by });
+      use(pEl);
+      continue;
     }
-    if (!about && /^\p{Lu}[\p{L}\d&.'’-]+(?:\s+\p{Lu}[\p{L}\d&.'’-]+){0,3}\s+(?:is|are|es|son)\s+(?:a|an|the|una?|el|la)\b/u.test(t) && idx >= paras.length - 2) {
+    if (!about && NAME_IS.test(t) && i >= paras.length - 2) {
       about = html;
+      use(pEl);
+      continue;
+    }
+    body.push({ el: pEl, html, text: t });
+  }
+
+  // 6. Lists: the first one carries the highlights; others stay in their section
+  const firstList = q('ul, ol').find((l) => !isUsed(l));
+  const bullets = firstList ? [...firstList.querySelectorAll('li')].map((li) => li.innerHTML.trim()).filter(Boolean) : [];
+  if (firstList) use(firstList);
+
+  // 7. Sections: each heading after the title with what follows it (paragraphs, lists, tables, images), in order
+  const sections = [];
+  const collect = (n, blocks) => {
+    if (isUsed(n)) return;
+    if (n.classList?.contains('te-cell')) {
+      [...n.children].forEach((c) => collect(c, blocks));
       return;
     }
-    body.push({ html, text: t, idx });
-  });
+    if (n.tagName === 'P') {
+      const b = body.find((x) => x.el === n);
+      if (b) {
+        blocks.push(`<p>${b.html}</p>`);
+        b.inSection = true;
+      } else if (n.querySelector('img')) {
+        blocks.push(n.outerHTML);
+        use(n);
+      }
+      return;
+    }
+    if (n.tagName === 'IMG') {
+      blocks.push(`<p>${n.outerHTML}</p>`);
+      use(n);
+      return;
+    }
+    if (/^(UL|OL|TABLE)$/.test(n.tagName)) {
+      blocks.push(n.outerHTML);
+      use(n);
+    }
+  };
+  q('h1, h2, h3, h4')
+    .filter((h) => h !== titleEl && !isUsed(h))
+    .forEach((h) => {
+      const blocks = [];
+      for (let n = h.nextElementSibling; n && !/^H[1-4]$/.test(n.tagName); n = n.nextElementSibling) collect(n, blocks);
+      use(h);
+      if (blocks.length) sections.push({ heading: plain(h), blocks });
+    });
 
-  const intro = body[0]?.html || null;
-  // Short standalone statements after the intro read as highlights; longer ones stay paragraphs
-  const highlights = body.slice(1).filter((b) => b.text.length <= 220 && splitSentences(b.text).length <= 2).map((b) => esc(trimEnd(b.text)));
-  const paragraphs = body.map((b) => b.html);
+  const free = body.filter((b) => !b.inSection); // paragraphs outside any section (lead-in)
+  const intro = free[0]?.html || null;
+  // In unstructured documents, short standalone statements after the intro read as highlights
+  const highlights = sections.length ? [] : free.slice(1).filter((b) => b.text.length <= 220 && splitSentences(b.text).length <= 2).map((b) => esc(trimEnd(b.text)));
+  const table = q('table').find((t) => !isUsed(t))?.outerHTML || null;
+  const images = q('img')
+    .filter((img) => !isUsed(img))
+    .map((img) => img.outerHTML);
   return {
     title,
     subtitle,
+    dateline,
     greeting,
     signoff,
     intro,
     facts,
     highlights,
-    paragraphs,
+    paragraphs: free.map((b) => b.html),
     bullets,
+    sections,
+    notes,
     quote: quotes[0] || findQuote(doc.text),
     table,
     images,
     about,
+    company,
+    contact,
     sentences: splitSentences(doc.text),
   };
 }
@@ -273,7 +429,7 @@ function partsFromPrompt(text) {
   const quote = findQuote(clean);
   const noQuote = quote ? clean.replace(/["“][^"”]{15,}["”][^.]*\.?/, '').trim() : clean;
   const sentences = splitSentences(noQuote);
-  return { title: null, subtitle: null, greeting: null, signoff: false, intro: null, facts: [], highlights: [], paragraphs: [], bullets: [], quote, table: null, images: [], sentences, dates: findDates(clean), raw: clean };
+  return { title: null, subtitle: null, dateline: null, greeting: null, signoff: false, intro: null, facts: [], highlights: [], paragraphs: [], bullets: [], sections: [], notes: [], quote, table: null, images: [], about: null, company: null, contact: null, sentences, dates: findDates(clean), raw: clean };
 }
 
 /* ---------- building blocks ---------- */
@@ -439,12 +595,18 @@ function fromTemplate(templateId, text, doc) {
   const dates = findDates(src);
   const NAME_RE = /^(\p{Lu}[\p{L}\d&.'’-]+(?:\s+\p{Lu}[\p{L}\d&.'’-]+){0,3})\s+(?:is|are|es|son)\s+(?:a|an|the|una?|el|la)\b/u;
   const aboutText = parts.about ? parts.about.replace(/<[^>]+>/g, '').trim() : '';
-  const company = NAME_RE.exec(aboutText)?.[1]
+  const company = parts.company
+    || NAME_RE.exec(aboutText)?.[1]
     || /(?:^|[.!?”"»]\s+)(\p{Lu}[\p{L}\d&.'’-]+(?:\s+\p{Lu}[\p{L}\d&.'’-]+){0,2})\s+(?:is|are|has|have|announces?|launches?|raises?|partners?|opens?|reports?|opened|launched|introduces?)\b/u.exec(src)?.[1]
     || null;
   const secondary = parts.about || (!doc && parts.paragraphs[1]) || '';
   const factRows = parts.facts.length ? parts.facts.map(([k, v]) => [`<strong>${esc(k)}</strong>`, v]) : null;
-  const extraParas = doc ? parts.paragraphs.slice(1).filter((h) => !parts.highlights.includes(esc(trimEnd(h.replace(/<[^>]+>/g, ''))))) : [];
+  const usedHighlights = doc && !parts.bullets.length ? parts.highlights : [];
+  const extraParas = doc ? parts.paragraphs.slice(1).filter((h) => !usedHighlights.includes(esc(trimEnd(h.replace(/<[^>]+>/g, ''))))) : [];
+  // Structured documents keep their sections (heading + content, in order) after the Template's summary blocks
+  const sectionBlocks = (parts.sections || []).flatMap((s) => [h3(esc(s.heading)), ...s.blocks]);
+  const noteBlocks = (parts.notes || []).map((n) => `<p><span style="font-size: 12px; color: #6b6b6b">${n}</span></p>`);
+  const sectionImages = parts.sections?.length ? [] : parts.images.slice(0, 1);
 
   let blocks;
   switch (TEMPLATES.find((t) => t.id === templateId)?.structure || templateId) {
@@ -466,10 +628,12 @@ function fromTemplate(templateId, text, doc) {
             null,
           ),
         points.length > (factRows || parts.table ? 0 : 1) ? h3('Highlights') + ul(factRows || parts.table ? points : points.slice(1)) : '',
+        ...sectionBlocks,
         quoteBlock(parts.quote),
-        ...parts.images.slice(0, 1),
+        ...sectionImages,
         h3(`About ${company ? esc(company) : 'us'}`),
         p(secondary || gap(`Add a short boilerplate: what ${company ? esc(company) : 'the company'} does, when it was founded and who it serves`)),
+        ...noteBlocks,
         '<hr>',
         p(ASK[tone]),
         signoffFor(tone),
@@ -484,8 +648,9 @@ function fromTemplate(templateId, text, doc) {
         ...extraParas.map((h) => p(h)),
         h3('Highlights'),
         ul(points.length ? points : [gap('Add the main highlights')]),
+        ...sectionBlocks,
         quoteBlock(parts.quote),
-        ...parts.images.slice(0, 1),
+        ...sectionImages,
         p(`<strong>Want to see it?</strong> I can arrange a 20-minute demo${dates[0] ? ` before ${esc(dates[0])}` : ' this week'}, or send a review unit and the press kit.`),
         signoffFor(tone),
       ];
@@ -508,6 +673,7 @@ function fromTemplate(templateId, text, doc) {
         ),
         h3('Agenda'),
         ul(points.length ? points : [gap('Add the agenda')]),
+        ...sectionBlocks,
         quoteBlock(parts.quote),
         p(`<strong>RSVP:</strong> reply to this email and I'll reserve your seat${dates[0] ? '' : ' and confirm the date'}.`),
         signoffFor(tone),
@@ -523,6 +689,7 @@ function fromTemplate(templateId, text, doc) {
         ...extraParas.map((h) => p(h)),
         h3('Talking points'),
         ul(points.length ? points : [esc(trimEnd(sentences[0]))]),
+        ...sectionBlocks,
         quoteBlock(parts.quote),
         h3('Availability'),
         table(
@@ -538,11 +705,12 @@ function fromTemplate(templateId, text, doc) {
       ];
   }
   // Every account Template carries the brand header/footer and a media-contact block
-  blocks.push(contactBlock());
+  blocks.push(contactBlock(parts.contact));
   return { subject, html: withBrandKit(blocks.filter(Boolean).join('\n')), parts };
 }
 
-const contactBlock = () => `<p style="text-align: center"><span style="font-size: 12px; color: #6b6b6b"><strong>Media contact</strong> · ${gap('Name')} · ${gap('Email')} · ${gap('Phone')}</span></p>`;
+const contactBlock = (c) =>
+  `<p style="text-align: center"><span style="font-size: 12px; color: #6b6b6b"><strong>Media contact</strong> · ${c?.name ? esc(c.name) + (c.role ? `, ${esc(c.role)}` : '') : gap('Name')} · ${c?.email ? esc(c.email) : gap('Email')} · ${c?.phone ? esc(c.phone) : gap('Phone')}</span></p>`;
 
 // The Template on its own, as it lives in the account: structure with guided placeholders.
 export function templatePreview(templateId) {
@@ -800,7 +968,7 @@ export function refineOptions(text, prev) {
 }
 
 export const GREETING_MESSAGE = `Hi! I can draft this Outreach with you. Tell me how you'd like to start:
-- **Describe it** — what's the story, who it's for and the key points. I'll write the subject and body.
 - **Upload a document** — attach a Word or PDF file and I'll turn it into a formatted email, keeping your wording.
+- **Describe it** — what's the story, who it's for and the key points. I'll write the subject and body.
 - **Use a Template** — say which Template to follow and I'll fill it with your content or document.
 - **Reuse a past Outreach** — point me to one and tell me what should change.`;

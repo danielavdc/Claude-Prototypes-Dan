@@ -2017,3 +2017,37 @@ button { font-family: inherit; }
 .te-mira-inline-done { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #1e7a4a; }
 .te-mira-inline-done.is-muted { color: var(--te-text-2); }
 .te-mira-inline.is-applied .te-mira-inline-row.is-before, .te-mira-inline.is-discarded .te-mira-inline-row.is-after { opacity: 0.6; }
+
+/* ---------- How to test this prototype (stakeholder guide) ---------- */
+.te-guide-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--te-border); border-radius: 16px; background: var(--te-surface); font: inherit; font-size: 13px; font-weight: 600; color: var(--te-text); cursor: pointer; }
+.te-guide-btn:hover { background: #f3f6fa; border-color: #c9d3df; }
+.te-guide-btn svg { color: #2b7de9; }
+.te-guide-backdrop { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: flex-end; background: rgba(15, 23, 42, 0.32); animation: te-fade 0.16s ease-out; }
+@keyframes te-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes te-slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.te-guide { display: flex; flex-direction: column; width: min(560px, 100%); height: 100%; background: var(--te-surface); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.18); animation: te-slide-in 0.2s ease-out; font-family: var(--te-font); }
+.te-guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 16px 14px 28px; border-bottom: 1px solid var(--te-border); }
+.te-guide-kicker { display: inline-block; margin-bottom: 4px; padding: 2px 8px; border-radius: 10px; background: #e8f0fb; color: #1f4e8c; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.te-guide-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.te-guide-body { flex: 1; overflow-y: auto; padding: 20px 28px 8px; font-size: 14px; line-height: 20px; color: var(--te-text); }
+.te-guide-lead { margin: 0 0 16px; color: var(--te-text-2); }
+.te-guide-start { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 18px; padding: 12px 14px; border-radius: 8px; background: linear-gradient(90deg, rgba(139, 73, 160, 0.08), rgba(73, 124, 159, 0.08)); }
+.te-guide-start p { margin: 0; }
+.te-guide-start-num { flex: none; padding: 2px 8px; border-radius: 10px; background: var(--te-ai-gradient, linear-gradient(90deg, #8b49a0, #497c9f)); color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; }
+.te-guide-list { margin: 0; padding: 0; list-style: none; }
+.te-guide-item { padding: 16px 0; border-top: 1px solid var(--te-border); }
+.te-guide-item-head { display: flex; gap: 12px; align-items: flex-start; }
+.te-guide-item-head h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.te-guide-item-head p { margin: 0; color: var(--te-text-2); }
+.te-guide-num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #1f3a5f; color: #fff; font-size: 13px; font-weight: 700; }
+.te-guide-steps { margin: 10px 0 0 38px; padding: 0 0 0 18px; }
+.te-guide-steps li { margin: 6px 0; }
+.te-guide-steps li:has(> .te-guide-copy) { list-style: none; margin-left: -18px; }
+.te-guide-copy { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--te-border); border-radius: 8px; background: #f7f8fa; }
+.te-guide-copy p { flex: 1; margin: 0; font-size: 13px; line-height: 18px; color: #333; }
+.te-guide-copy-btn { flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--te-border); border-radius: 6px; background: var(--te-surface); font: inherit; font-size: 12px; font-weight: 600; color: #1f3a5f; cursor: pointer; }
+.te-guide-copy-btn:hover { background: #eef3f9; }
+.te-guide-link { color: #1f4e8c; font-weight: 600; text-decoration: underline; }
+.te-guide-note { margin: 14px 0 12px; padding-top: 14px; border-top: 1px solid var(--te-border); color: var(--te-text-2); font-size: 13px; }
+.te-guide-foot { display: flex; justify-content: flex-end; padding: 12px 28px; border-top: 1px solid var(--te-border); }
+.te-guide-disclaimer { margin: 20px 0 4px; padding: 10px 12px; border: 1px solid #f1dfa6; border-radius: 8px; background: #fff8e1; color: #6b5200; font-size: 13px; line-height: 18px; }

@@ -4,6 +4,7 @@ import EmailLayoutMenu from './toolbar/EmailLayoutMenu';
 import FooterPlugin, { FooterNode } from './EmailFooter';
 import MiraPanel, { MIRA_PANEL_ID } from './MiraPanel';
 import MiraSelectionPlugin from './plugins/MiraSelectionPlugin';
+import TestGuide, { useFirstVisit } from './TestGuide';
 import { MIRA_INLINE_EVENT } from './mira/inline';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -561,6 +562,7 @@ export default function TemplateEditor() {
   const [subject, setSubject] = useState('');
   const [toast, setToast] = useState(null);
   const [miraOpen, setMiraOpen] = useState(false); // Mira Companion side panel
+  const [guideOpen, setGuideOpen, closeGuide] = useFirstVisit(); // "How to test this prototype", opens once by itself
   const [canvasElem, setCanvasElem] = useState(null);
 
   useEffect(() => {
@@ -602,6 +604,13 @@ export default function TemplateEditor() {
             <h1>Create Outreach</h1>
           </div>
           <div className="te-header-right">
+            <button type="button" className="te-guide-btn" onClick={() => setGuideOpen(true)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17h.01" />
+              </svg>
+              How to test
+            </button>
             <button type="button" className="te-icon-btn" aria-label="Close">
               <Icon name="close" size={20} />
             </button>
@@ -653,6 +662,7 @@ export default function TemplateEditor() {
           </div>
         )}
       </div>
+      <TestGuide open={guideOpen} onClose={closeGuide} />
       <MiraPanel
         open={miraOpen}
         subject={subject}

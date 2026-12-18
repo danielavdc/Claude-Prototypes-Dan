@@ -51,6 +51,7 @@ export default function MiraSelectionPlugin({ anchorElem }) {
         const host = anchorElem.getBoundingClientRect();
         if (!rect.width && !rect.height) return;
         rangeRef.current = range.cloneRange();
+        highlightRange(rangeRef.current); // keeps the selection visible while the user types in the popover
         const width = Math.min(420, host.width - 16);
         const left = Math.min(Math.max(8, rect.left - host.left + rect.width / 2 - width / 2), host.width - width - 8);
         setPop({
@@ -100,7 +101,7 @@ export default function MiraSelectionPlugin({ anchorElem }) {
   const send = (req) => {
     const r = (req ?? request).trim();
     if (!pop || !r) return;
-    if (rangeRef.current) highlightRange(rangeRef.current); // stays until the proposal is applied or discarded
+    // the highlight stays on until the proposal is applied or discarded
     window.dispatchEvent(new CustomEvent(MIRA_INLINE_EVENT, { detail: { text: pop.text, request: r, points: pop.points } }));
     setPop(null);
     setRequest('');
