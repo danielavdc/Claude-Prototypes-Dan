@@ -22,6 +22,8 @@
     "@lexical/utils": "^0.51.0",
     "emoji-mart": "^5.6.0",
     "lexical": "^0.51.0",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -29,5 +31,5 @@
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.2"
   },
-  "description": "Create Outreach Template \u2014 Lexical-based, Notion-style template editor prototype"
+  "description": "Create Outreach Template — Lexical-based, Notion-style template editor prototype"
 }

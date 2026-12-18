@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import emptyTemplateIllustration from './assets/empty-template.svg';
-import InboxSimulator, { EMAIL_WIDTHS } from './InboxSimulator';
 import EmailLayoutMenu from './toolbar/EmailLayoutMenu';
 import FooterPlugin, { FooterNode } from './EmailFooter';
+import MiraPanel, { MIRA_PANEL_ID } from './MiraPanel';
+import MiraSelectionPlugin from './plugins/MiraSelectionPlugin';
+import { MIRA_INLINE_EVENT } from './mira/inline';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
@@ -136,21 +138,9 @@ const theme = {
   },
 };
 
+// Starts empty: just the "Start your pitch…" placeholder on the first line.
 function $initialContent() {
-  const root = $getRoot();
-  const heading = $createHeadingNode('h2').append($createTextNode('Lead with your headline'));
-  const greeting = $createParagraphNode().append(
-    $createTextNode('Hi '),
-    $createVariableNode('{{first_name}}'),
-    $createTextNode(','),
-  );
-  const pitch = $createParagraphNode().append(
-    $createTextNode("Write your pitch here — the story, why it's timely, and why it matters to their audience."),
-  );
-  const ask = $createParagraphNode().append(
-    $createTextNode('End with a clear ask, like requesting an interview or more details.'),
-  );
-  root.append(heading, greeting, pitch, ask);
+  $getRoot().append($createParagraphNode());
 }
 
 function readDraft() {
@@ -253,7 +243,34 @@ const CANVAS_COPY = {
   },
 };
 
-function CanvasBar({ flow, mode, onModeChange, device, onDeviceChange }) {
+// "Draft with AI" (Mira): gradient outline, text and wand icon (Fjord wand). Opens Mira Companion.
+function DraftWithAiButton({ active, onClick }) {
+  return (
+    <button
+      type="button"
+      className={`te-ai-btn${active ? ' is-active' : ''}`}
+      aria-expanded={active}
+      aria-controls={MIRA_PANEL_ID}
+      onClick={onClick}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path
+          d="M5.56296 3.79409L6.59164 4.37015C6.73254 4.44905 6.88832 4.29327 6.80942 4.15237L6.23336 3.12369L6.80942 2.09501C6.88832 1.95411 6.73254 1.79833 6.59164 1.87723L5.56296 2.45329L4.53428 1.87723C4.39339 1.79833 4.2376 1.95411 4.31651 2.09501L4.89257 3.12369L4.31651 4.15237C4.2376 4.29327 4.39339 4.44905 4.53428 4.37015L5.56296 3.79409ZM12.8764 9.76671L11.8477 9.19065C11.7068 9.11175 11.551 9.26753 11.6299 9.40843L12.206 10.4371L11.6299 11.4658C11.551 11.6067 11.7068 11.7625 11.8477 11.6836L12.8764 11.1075L13.9051 11.6836C14.046 11.7625 14.2017 11.6067 14.1228 11.4658L13.5468 10.4371L14.1228 9.40843C14.2017 9.26753 14.046 9.11175 13.9051 9.19065L12.8764 9.76671ZM14.1228 2.09501C14.2017 1.95411 14.046 1.79833 13.9051 1.87723L12.8764 2.45329L11.8477 1.87723C11.7068 1.79833 11.551 1.95411 11.6299 2.09501L12.206 3.12369L11.6299 4.15237C11.551 4.29327 11.7068 4.44905 11.8477 4.37015L12.8764 3.79409L13.9051 4.37015C14.046 4.44905 14.2017 4.29327 14.1228 4.15237L13.5468 3.12369L14.1228 2.09501ZM9.74989 4.82406C9.51221 4.58637 9.12825 4.58637 8.89057 4.82406L1.77827 11.9364C1.54058 12.174 1.54058 12.558 1.77827 12.7957L3.20439 14.2218C3.44207 14.4595 3.82603 14.4595 4.06371 14.2218L11.1699 7.1156C11.4076 6.87791 11.4076 6.49396 11.1699 6.25627L9.74989 4.82406ZM9.12216 8.16995L7.83012 6.87791L9.31718 5.39085L10.6092 6.68289L9.12216 8.16995Z"
+          fill="url(#te-ai-wand-gradient)"
+        />
+        <defs>
+          <linearGradient id="te-ai-wand-gradient" x1="1.6" y1="14.39" x2="14.14" y2="14.39" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#8B49A0" />
+            <stop offset="1" stopColor="#497C9F" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <span className="te-ai-btn-label">Draft with AI</span>
+    </button>
+  );
+}
+
+function CanvasBar({ flow, mode, onModeChange, device, onDeviceChange, miraOpen, onDraftWithAi }) {
   const barRef = useRef(null);
   const copy = CANVAS_COPY[flow === 'outreach' ? 'outreach' : mode === 'preview' ? 'preview' : 'edit'];
 
@@ -273,7 +290,10 @@ function CanvasBar({ flow, mode, onModeChange, device, onDeviceChange }) {
   return (
     <div className="te-canvas-bar" ref={barRef}>
       <div className="te-canvas-heading">
-        <h2 className="te-canvas-title">{copy.title}</h2>
+        <div className="te-canvas-title-row">
+          <h2 className="te-canvas-title">{copy.title}</h2>
+          {flow === 'outreach' && <DraftWithAiButton active={miraOpen} onClick={onDraftWithAi} />}
+        </div>
         {copy.hint && <p className="te-canvas-hint">{copy.hint}</p>}
       </div>
       <div className="te-canvas-actions">
@@ -379,22 +399,6 @@ function SelectTemplateButton() {
 }
 
 // "Send": the composed email as received in Gmail / Outlook / Yahoo.
-function SendSimulation({ sender, subject, maxWidth, layout, onLayoutChange, onBack }) {
-  const [editor] = useLexicalComposerContext();
-  const [html] = useState(() => editor.getEditorState().read(() => $recipientHtml(editor)));
-  return (
-    <InboxSimulator
-      html={html}
-      sender={sender}
-      subject={subject}
-      maxWidth={maxWidth}
-      layout={layout}
-      onLayoutChange={onLayoutChange}
-      onBack={onBack}
-    />
-  );
-}
-
 /* ---------- Create Outreach (step 1) ---------- */
 
 const OUTREACH_STEPS = ['Compose Message', 'Add Recipients', 'Personalize (Optional)', 'Review'];
@@ -476,12 +480,20 @@ function EditorCard({ mode, device, canvasElem, layout, onLayoutChange, outreach
   const [anchorElem, setAnchorElem] = useState(null);
   const [slotElem, setSlotElem] = useState(null);
   const mobile = mode === 'preview' && device === 'mobile';
+  const [editor] = useLexicalComposerContext();
+  // Clicking the empty area below the message puts the caret at its end
+  const focusEnd = (e) => {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    editor.update(() => $getRoot().selectEnd());
+    editor.focus();
+  };
 
   return (
     <div className={`te-card is-layout-${layout}${mobile ? ' is-mobile' : ''}`}>
       {/* Fixed (Jira-style) toolbar lives in this sticky strip at the top of the card */}
       <div className="te-fixed-tb-slot" ref={setSlotElem} hidden={mode !== 'edit'} />
-      <div className="te-card-inner" ref={setAnchorElem} hidden={mode !== 'edit'}>
+      <div className="te-card-inner" ref={setAnchorElem} hidden={mode !== 'edit'} onMouseDown={focusEnd}>
         <RichTextPlugin
           contentEditable={<ContentEditable className="te-content" aria-label="Template body" />}
           ErrorBoundary={LexicalErrorBoundary}
@@ -506,6 +518,7 @@ function EditorCard({ mode, device, canvasElem, layout, onLayoutChange, outreach
         {anchorElem && (
           <>
             <DraggableBlockPlugin anchorElem={anchorElem} />
+            <MiraSelectionPlugin anchorElem={anchorElem} />
             <TableResizePlugin anchorElem={anchorElem} />
             <TableControlsPlugin anchorElem={anchorElem} />
             <ColumnPlaceholdersPlugin anchorElem={anchorElem} />
@@ -536,42 +549,42 @@ function EditorCard({ mode, device, canvasElem, layout, onLayoutChange, outreach
 
 /* ---------- Page ---------- */
 
-// Prototype-only controls in the header (Template/Outreach, 640/800, Send). false hides them (demo).
-const SHOW_PROTOTYPE_CONTROLS = true;
+// Mira Composer: Create Outreach only (no Template flow, width switch or Send simulation).
+// No email footer either: the footer plugin is off, which also strips one from older saved drafts
+// (FooterNode stays registered so those drafts still load).
+const FLOW = 'outreach';
+const EMAIL_WIDTH = 800; // max width of the "Narrow & Centered" layout
 
 export default function TemplateEditor() {
-  const [mode, setMode] = useState('edit');
-  const [device, setDevice] = useState('desktop');
-  // Prototype switch: "Template Studio" (default) or step 1 of "Create Outreach"
-  const [flow, setFlow] = useState('template');
-  const outreach = flow === 'outreach';
-  const [sending, setSending] = useState(false); // "Send" simulation open
-  const [emailWidth, setEmailWidth] = useState(800); // narrow layout max width, 640 vs 800
   const [layout, setLayout] = useState('narrow'); // email layout: 'full' width or 'narrow' & centred
   const [sender, setSender] = useState('');
   const [subject, setSubject] = useState('');
-  const editorMode = outreach ? 'edit' : mode; // Outreach has no preview toggle
   const [toast, setToast] = useState(null);
+  const [miraOpen, setMiraOpen] = useState(false); // Mira Companion side panel
   const [canvasElem, setCanvasElem] = useState(null);
 
   useEffect(() => {
     const onToast = (e) => setToast(e.detail);
+    const onInline = () => setMiraOpen(true); // "Ask for changes" on selected text opens the Companion
     window.addEventListener(TOAST_EVENT, onToast);
-    return () => window.removeEventListener(TOAST_EVENT, onToast);
+    window.addEventListener(MIRA_INLINE_EVENT, onInline);
+    return () => {
+      window.removeEventListener(TOAST_EVENT, onToast);
+      window.removeEventListener(MIRA_INLINE_EVENT, onInline);
+    };
   }, []);
 
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 2600);
+    const t = setTimeout(() => setToast(null), toast.action ? 6000 : 2600); // leave time to press Undo
     return () => clearTimeout(t);
   }, [toast]);
 
-  const draft = readDraft();
   const initialConfig = {
     namespace: 'OutreachTemplate',
     theme,
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, HorizontalRuleNode, TableNode, TableRowNode, TableCellNode, ImageNode, BlockImageNode, LayoutContainerNode, LayoutItemNode, VariableNode, FooterNode],
-    editorState: draft || $initialContent,
+    editorState: $initialContent, // always a blank message (no saved drafts: Save Draft is a prototype stub)
     html: { import: HTML_IMPORT, export: HTML_EXPORT },
     onError(error) {
       console.error(error);
@@ -580,112 +593,76 @@ export default function TemplateEditor() {
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className={`te-page${outreach ? ' is-outreach' : ''}`} style={{ '--te-email-w': `${emailWidth}px` }}>
+      {/* The dialog and Mira Companion sit side by side, separated by a gap */}
+      <div className={`te-shell${miraOpen ? ' is-mira-open' : ''}`}>
+      <div className="te-page is-outreach" style={{ '--te-email-w': `${EMAIL_WIDTH}px` }}>
         <header className="te-header">
           <div className="te-title">
             <Icon name="logo" size={34} />
-            <h1>{outreach ? 'Create Outreach' : 'Template Studio'}</h1>
+            <h1>Create Outreach</h1>
           </div>
           <div className="te-header-right">
-            {SHOW_PROTOTYPE_CONTROLS && (
-              <>
-                <div className="te-variant" role="group" aria-label="Prototype flow">
-                  {[
-                    { key: 'template', label: 'Template' },
-                    { key: 'outreach', label: 'Outreach' },
-                  ].map((v) => (
-                    <button
-                      key={v.key}
-                      type="button"
-                      aria-pressed={flow === v.key}
-                      className={flow === v.key ? 'is-active' : ''}
-                      onClick={() => setFlow(v.key)}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="te-variant" role="group" aria-label="Email width">
-                  {EMAIL_WIDTHS.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      aria-pressed={emailWidth === w}
-                      className={emailWidth === w ? 'is-active' : ''}
-                      onClick={() => setEmailWidth(w)}
-                    >
-                      {w}px
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className={`te-send-btn${sending ? ' is-active' : ''}`}
-                  aria-pressed={sending}
-                  onClick={() => setSending((v) => !v)}
-                >
-                  <Icon name="send" size={14} /> Send
-                </button>
-              </>
-            )}
             <button type="button" className="te-icon-btn" aria-label="Close">
               <Icon name="close" size={20} />
             </button>
           </div>
         </header>
 
-        {outreach && !sending && <Stepper current={0} />}
+        <Stepper current={0} />
 
-        {sending && (
-          <SendSimulation
-            sender={sender}
-            subject={subject}
-            maxWidth={emailWidth}
-            layout={layout}
-            onLayoutChange={setLayout}
-            onBack={() => setSending(false)}
-          />
-        )}
-
-        {/* Kept mounted (hidden) during the Send simulation so the editor keeps its state */}
-        <main className="te-canvas" ref={setCanvasElem} hidden={sending}>
-          {outreach && <MessageSettings sender={sender} setSender={setSender} subject={subject} setSubject={setSubject} />}
+        <main className="te-canvas" ref={setCanvasElem}>
+          <MessageSettings sender={sender} setSender={setSender} subject={subject} setSubject={setSubject} />
           <section className="te-frame te-message">
-            <CanvasBar flow={flow} mode={editorMode} onModeChange={setMode} device={device} onDeviceChange={setDevice} />
-            <EditorCard
-              mode={editorMode}
-              device={device}
-              canvasElem={canvasElem}
-              layout={layout}
-              onLayoutChange={setLayout}
-              outreach={outreach}
-              onToast={setToast}
-            />
+            <CanvasBar flow={FLOW} mode="edit" miraOpen={miraOpen} onDraftWithAi={() => setMiraOpen(true)} />
+            <EditorCard mode="edit" device="desktop" canvasElem={canvasElem} layout={layout} onLayoutChange={setLayout} outreach={false} onToast={setToast} />
           </section>
         </main>
 
         {/* Page actions, centred at the bottom */}
-        <footer className="te-toolbar" hidden={sending}>
-          {outreach ? (
-            <>
-              <button type="button" className="te-btn-outline" onClick={() => setToast('Draft saved')}>
-                Save Draft
-              </button>
-              <button type="button" className="te-btn-primary">
-                Next
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="te-text-btn">
-                <Icon name="send" size={18} /> Send Test Email
-              </button>
-              <SaveButton onSaved={() => setToast('Template saved')} />
-            </>
-          )}
+        <footer className="te-toolbar">
+          <button type="button" className="te-btn-outline" onClick={() => setToast('Draft saved')}>
+            Save Draft
+          </button>
+          <button type="button" className="te-btn-primary">
+            Next
+          </button>
         </footer>
 
-        {toast && <div className="te-toast">{toast}</div>}
+        {toast && (
+          <div className={`te-toast${typeof toast === 'object' ? ' has-actions' : ''}`} role="status">
+            <span>{typeof toast === 'object' ? toast.text : toast}</span>
+            {toast.action && (
+              <button
+                type="button"
+                className="te-toast-action"
+                onClick={() => {
+                  toast.action.onClick();
+                  setToast(null);
+                }}
+              >
+                {toast.action.label}
+              </button>
+            )}
+            {typeof toast === 'object' && (
+              <button type="button" className="te-toast-close" aria-label="Dismiss" onClick={() => setToast(null)}>
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M2 2l10 10M12 2L2 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <MiraPanel
+        open={miraOpen}
+        subject={subject}
+        onSubject={setSubject}
+        onToast={setToast}
+        onClose={() => {
+          setMiraOpen(false);
+          document.querySelector('.te-ai-btn')?.focus(); // back to where it was opened
+        }}
+      />
       </div>
     </LexicalComposer>
   );
