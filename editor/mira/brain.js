@@ -272,6 +272,17 @@ function partsFromDocument(doc) {
   const notes = [];
   const quotes = [];
   const body = [];
+  q('blockquote').forEach((bq) => {
+    const lines = bq.innerHTML
+      .split(/<br\s*\/?>/i)
+      .map((h) => new DOMParser().parseFromString(h, 'text/html').body.textContent.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    if (!lines.length) return;
+    const m = /^[“"]?(.+?)[”"]?\s*(?:[—–-]\s*(.{0,90}))?$/.exec(lines[0]);
+    const by = m?.[2]?.trim() || lines.slice(1, 3).join(', ') || null;
+    quotes.push({ text: (m?.[1] || lines[0]).replace(/^[“"]|[”"]$/g, ''), by });
+    use(bq);
+  });
   const paras = q('p').filter((p) => !p.closest('li, blockquote, table') && plain(p).length > 0 && !isUsed(p));
   for (let i = 0; i < paras.length; i++) {
     const pEl = paras[i];
@@ -508,16 +519,26 @@ export function describeDocument(doc, name) {
     u.highlight && 'highlights',
     u.colours && 'text colours',
     u.sizes && 'text sizes',
-    u.fonts && 'fonts',
+    u.fontsKept?.length ? `the ${list(u.fontsKept)} font${u.fontsKept.length > 1 ? 's' : ''}` : u.fonts && 'fonts',
     u.alignment && 'alignment',
     u.indentation && 'indentation',
+    u.cellBackgrounds && 'cell backgrounds',
+    u.quotes && 'the quote as a Quote element',
   ].filter(Boolean);
   const lines = [`I read **${name}** and moved it over as written, nothing added or reworded.`];
   lines.push(`**What I found:** ${list(found)}.`);
-  if (kept.length) lines.push(`**Formatting matched to the editor:** ${list(kept)}.`);
-  if (r.lost?.length) {
+  if (kept.length) lines.push(`**Kept from Word:** ${list(kept)}.`);
+  const defaulted = r.fonts?.defaulted || [];
+  if (defaulted.length && (u.fontsKept?.length || r.fonts?.missing?.length)) lines.push(`${list(defaulted)} text uses the editor's default font.`);
+  const adjusted = (r.lost || []).filter((l) => l.kind === 'approx');
+  const missing = (r.lost || []).filter((l) => l.kind !== 'approx');
+  if (adjusted.length) {
+    lines.push(`**Adjusted to the editor's elements:**`);
+    adjusted.forEach((l) => lines.push(`- ${cap(l.what)} → ${l.how}`));
+  }
+  if (missing.length) {
     lines.push(`**Couldn't recreate here, so check the preview:**`);
-    r.lost.forEach((l) => lines.push(`- ${cap(l.what)} → ${l.how}`));
+    missing.forEach((l) => lines.push(`- ${cap(l.what)} → ${l.how}`));
   }
   lines.push('Want me to change anything in the content? Tell me.');
   return lines.join('\n');

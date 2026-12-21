@@ -57,6 +57,11 @@ const ICONS = {
   clip: 'M20.5 11.5 12 20a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.6 1.6 0 0 1-2.3-2.3l8.3-8.3',
   file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
   mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  // four-point sparkle with a small companion star
+  sparkle: 'M10 3.5c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6zM17.5 14.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z',
+  eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z',
+  // envelope with a small eye in the corner: the Outreach preview
+  mailEye: 'M12.5 18H4V6h16v6.5M4 7l8 6 8-6M14 18.5s1.6-2.5 4-2.5 4 2.5 4 2.5-1.6 2.5-4 2.5-4-2.5-4-2.5zM18 19.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
 };
 
 function I({ name, size = 18, stroke = 1.8 }) {
@@ -227,84 +232,100 @@ function ScaledEmail({ html, maxHeight = 380 }) {
 function PreviewCard({ draft, applied, onApply, onOpen, onCopy }) {
   const [collapsed, setCollapsed] = useState(false);
   return (
-    <div className="te-mira-card">
+    <div className={`te-mira-card${collapsed ? ' is-collapsed' : ''}`}>
       <div className="te-mira-card-head">
         <span className="te-mira-card-icon">
-          <I name="mail" size={18} />
+          <I name="mailEye" size={22} stroke={1.9} />
         </span>
-        <span className="te-mira-card-title">{draft.subject}</span>
+        <span className="te-mira-card-title" title={draft.subject}>
+          Outreach Preview
+        </span>
         <span className="te-mira-card-actions">
-          <button type="button" className="te-mira-icon-btn is-small" aria-label="Copy content" title="Copy content" onClick={onCopy}>
-            <I name="copy" size={16} />
+          <button type="button" className="te-mira-icon-btn" aria-label="Copy content" title="Copy content" onClick={onCopy}>
+            <I name="copy" size={20} />
           </button>
-          <button type="button" className="te-mira-icon-btn is-small" aria-label="Open full preview" title="Open full preview" onClick={onOpen}>
-            <I name="open" size={16} />
+          <button type="button" className="te-mira-icon-btn" aria-label="Open full preview" title="Open full preview" onClick={onOpen}>
+            <I name="eye" size={20} />
           </button>
-          <button type="button" className="te-mira-icon-btn is-small" aria-label={collapsed ? 'Expand preview' : 'Collapse preview'} aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}>
-            <I name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} />
+          <button type="button" className="te-mira-icon-btn" aria-label={collapsed ? 'Expand preview' : 'Collapse preview'} aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}>
+            <I name={collapsed ? 'chevronDown' : 'chevronUp'} size={20} />
           </button>
         </span>
       </div>
       {!collapsed && (
-        <div className="te-mira-card-body">
-          <ScaledEmail html={draft.html} />
-        </div>
+        <>
+          <div className="te-mira-card-body">
+            <ScaledEmail html={draft.html} />
+          </div>
+          <div className="te-mira-card-foot">
+            <button type="button" className={`te-mira-apply${applied ? ' is-applied' : ''}`} onClick={onApply}>
+              {applied ? (
+                <>
+                  <I name="check" size={16} stroke={2.2} /> Applied
+                </>
+              ) : (
+                <span className="te-mira-apply-label">Apply to Composer</span>
+              )}
+            </button>
+          </div>
+        </>
       )}
-      <div className="te-mira-card-foot">
-        <button type="button" className={`te-mira-apply${applied ? ' is-applied' : ''}`} onClick={onApply}>
-          {applied ? (
-            <>
-              <I name="check" size={16} stroke={2.2} /> Applied
-            </>
-          ) : (
-            'Apply Content'
-          )}
-        </button>
-      </div>
     </div>
   );
 }
 
 function InlineCard({ inline, state, onApply, onDiscard }) {
   const same = inline.after === inline.before;
+  const [collapsed, setCollapsed] = useState(false);
   return (
-    <div className={`te-mira-inline${state ? ` is-${state}` : ''}`}>
+    <div className={`te-mira-inline${state ? ` is-${state}` : ''}${collapsed ? ' is-collapsed' : ''}`}>
       <div className="te-mira-inline-head">
-        <span className="te-mira-inline-label">Proposed change</span>
-        <span className="te-mira-inline-req">{inline.request}</span>
+        <span className="te-mira-card-icon">
+          <I name="sparkle" size={22} stroke={1.9} />
+        </span>
+        <span className="te-mira-inline-label" title={inline.request}>
+          Proposed Change
+        </span>
+        <button type="button" className="te-mira-icon-btn" aria-label={collapsed ? 'Expand change' : 'Collapse change'} aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}>
+          <I name={collapsed ? 'chevronDown' : 'chevronUp'} size={20} />
+        </button>
       </div>
-      <div className="te-mira-inline-body">
-        <div className="te-mira-inline-row is-before">
-          <span className="te-mira-inline-tag">Before</span>
-          <p>{inline.before}</p>
-        </div>
-        {!same && (
-          <div className="te-mira-inline-row is-after">
-            <span className="te-mira-inline-tag">After</span>
-            <p>{inline.after}</p>
+      {!collapsed && (
+        <>
+          <div className="te-mira-inline-body">
+            <div className="te-mira-inline-row is-before">
+              <span className="te-mira-inline-tag">Before</span>
+              <p>{inline.before}</p>
+            </div>
+            {!same && (
+              <div className="te-mira-inline-row is-after">
+                <span className="te-mira-inline-tag">After</span>
+                <p>{inline.after}</p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      <div className="te-mira-inline-foot">
-        {state === 'applied' ? (
-          <span className="te-mira-inline-done">
-            <I name="checkCircle" size={16} /> Applied to the message
-          </span>
-        ) : state === 'discarded' ? (
-          <span className="te-mira-inline-done is-muted">Discarded, the text is unchanged</span>
-        ) : state === 'stale' ? (
-          <span className="te-mira-inline-done is-muted">The text changed in the editor. Select it again to retry.</span>
-        ) : (
-          <>
-            <button type="button" className="te-btn-outline te-mira-submit" onClick={onDiscard}>
-              Discard
-            </button>
-            <button type="button" className="te-btn-primary te-mira-submit" disabled={same} onClick={onApply}>
-              Apply
-            </button>
-          </>
-        )}
-      </div>
+          <div className="te-mira-inline-foot">
+            {state === 'applied' ? (
+              <span className="te-mira-inline-done">
+                <I name="checkCircle" size={16} /> Applied to the message
+              </span>
+            ) : state === 'discarded' ? (
+              <span className="te-mira-inline-done is-muted">Discarded, the text is unchanged</span>
+            ) : state === 'stale' ? (
+              <span className="te-mira-inline-done is-muted">The text changed in the editor. Select it again to retry.</span>
+            ) : (
+              <>
+                <button type="button" className="te-mira-inline-discard" onClick={onDiscard}>
+                  Discard
+                </button>
+                <button type="button" className="te-btn-primary te-mira-inline-apply" disabled={same} onClick={onApply}>
+                  Apply Change
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -389,6 +410,52 @@ function $replaceContent(editor, html) {
 let nextId = 1;
 const msg = (m) => ({ id: nextId++, ...m });
 
+/* Attachment card: document icon with the file type, name truncated in the middle, size underneath */
+function fileKind(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  return ext === 'pdf' ? 'PDF' : ext === 'docx' || ext === 'doc' ? 'DOCX' : ext.toUpperCase().slice(0, 4) || 'FILE';
+}
+function fileSize(bytes) {
+  if (!bytes && bytes !== 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+function splitName(name) {
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  const tail = base.slice(-6) + ext;
+  const head = base.slice(0, -6);
+  return head ? [head, tail] : [base + ext, ''];
+}
+function FileCard({ file, onRemove, compact }) {
+  const [head, tail] = splitName(file.name);
+  const sub = [fileKind(file.name) === 'PDF' ? 'PDF document' : 'Word document', fileSize(file.size)].filter(Boolean).join(' · ');
+  return (
+    <div className={`te-mira-filecard${compact ? ' is-compact' : ''}`} title={file.name}>
+      <span className="te-mira-filecard-icon" aria-hidden="true">
+        <svg width="20" height="18" viewBox="0 0 20 18" fill="none">
+          <path d="M2 2h16M2 6.5h16M2 11h16M2 15.5h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <b>{fileKind(file.name)}</b>
+      </span>
+      <span className="te-mira-filecard-text">
+        <span className="te-mira-filecard-name">
+          <span className="te-mira-filecard-head">{head}</span>
+          {tail && <span className="te-mira-filecard-tail">{tail}</span>}
+        </span>
+        <span className="te-mira-filecard-sub">{sub}</span>
+      </span>
+      {onRemove && (
+        <button type="button" className="te-mira-icon-btn is-small te-mira-filecard-x" aria-label="Remove attachment" onClick={onRemove}>
+          <I name="close" size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function MiraPanel({ open, onClose, subject, onSubject, onToast }) {
   const [editor] = useLexicalComposerContext();
   const [messages, setMessages] = useState([]);
@@ -462,7 +529,7 @@ export default function MiraPanel({ open, onClose, subject, onSubject, onToast }
     const text = draft.trim();
     if (busy || (!text && !file)) return;
     const theFile = file;
-    push({ from: 'user', text: text || (theFile ? 'Use this document' : ''), file: theFile ? { name: theFile.name } : null });
+    push({ from: 'user', text: text || (theFile ? 'Use this document' : ''), file: theFile ? { name: theFile.name, size: theFile.size } : null });
     setDraft('');
     setFile(null);
 
@@ -512,7 +579,8 @@ export default function MiraPanel({ open, onClose, subject, onSubject, onToast }
     const intent = detectIntent(text, !!doc);
 
     // Template chosen, waiting for the content to fit into it (a document or a description)
-    if (c.awaiting === 'templateContent' && intent !== 'template' && (doc || text.length >= 15)) {
+    // Content for the chosen Template: a document (even if the note mentions "the template") or a description
+    if (c.awaiting === 'templateContent' && (intent !== 'template' || (doc && !templateMentioned(text))) && (doc || text.length >= 15)) {
       c.awaiting = null;
       runGenerate({ kind: 'template', templateId: c.pending.templateId, text, doc }, TEMPLATES.find((t) => t.id === c.pending.templateId)?.name);
       return;
@@ -522,6 +590,20 @@ export default function MiraPanel({ open, onClose, subject, onSubject, onToast }
       c.awaiting = null;
       const content = stripInstructions(text).replace(/\b(use|follow|with|the|a|an|this|that|template)\b/gi, '').trim();
       c.pending = { kind: 'template', text, doc, hasContent: !!doc || content.length >= 25 };
+      // The message already names a Template: use it straight away, no picker
+      const named = templateMentioned(text);
+      if (named) {
+        const name = TEMPLATES.find((t) => t.id === named)?.name;
+        if (c.pending.hasContent) {
+          runGenerate({ ...c.pending, templateId: named }, name);
+        } else {
+          runGenerate({ kind: 'templatePreview', templateId: named }, name);
+          c.last = null;
+          c.pending = { kind: 'template', templateId: named };
+          c.awaiting = 'templateContent';
+        }
+        return;
+      }
       push({
         from: 'mira',
         text: doc ? `I'll use **${doc.name}** as the content. Which Template should I follow?` : 'Which Template should I follow?',
@@ -819,11 +901,7 @@ export default function MiraPanel({ open, onClose, subject, onSubject, onToast }
           {messages.map((m) =>
             m.from === 'user' ? (
               <div key={m.id} className="te-mira-user">
-                {m.file && (
-                  <span className="te-mira-file" title={m.file.name}>
-                    <I name="file" size={14} /> <span>{m.file.name}</span>
-                  </span>
-                )}
+                {m.file && <FileCard file={m.file} compact />}
                 {m.quote && <span className="te-mira-quote">“{m.quote}”</span>}
                 {m.text}
               </div>
@@ -872,12 +950,7 @@ export default function MiraPanel({ open, onClose, subject, onSubject, onToast }
           <div className={`te-mira-input${file ? ' has-file' : ''}`}>
             {file && (
               <div className="te-mira-attachment">
-                <span className="te-mira-file">
-                  <I name="file" size={14} /> {file.name}
-                </span>
-                <button type="button" className="te-mira-icon-btn is-small" aria-label="Remove attachment" onClick={() => setFile(null)}>
-                  <I name="close" size={14} />
-                </button>
+                <FileCard file={file} onRemove={() => setFile(null)} />
               </div>
             )}
             <textarea

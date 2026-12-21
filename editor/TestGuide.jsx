@@ -8,7 +8,8 @@ export const TEMPLATE_DOC = { href: '/demo/Press_Release_Text_Only.docx', name: 
 const PROMPTS = {
   describe: 'I want to write a pitch inviting film journalists to the premiere of our new documentary "Blue Horizon" on March 12 at the Lumière Theater in Barcelona. The goal is to get them to attend and request interviews with the director.',
   template: 'Use the Press Release Announcement template',
-  outreach: 'Start from my Q3 earnings media alert',
+  templateDoc: 'Replace the template content with this document, keeping the template structure',
+  outreach: 'Start from an existing outreach',
   outreachChanges: 'New announcement: Acme Corp opens a new design hub in Austin and creates 120 jobs. Update the date to November 20, 2026. Mention that the CEO will be available for interviews on launch day. Make it more formal.',
   inlineText: "Hi there! I just wanted to let you know that we're really excited to announce that Acme Corp is opening a big new design hub in Austin. Let me know if you want to check out the space!",
 };
@@ -53,9 +54,9 @@ const SCENARIOS = [
         (a fictional press release with a banner, tables, charts, lists and a quote).
       </>,
       <>In Mira, click the paperclip, attach it and send.</>,
+      <>Mira lists what it kept from Word, what it adjusted and what it couldn't recreate.</>,
       <>
-        Check the preview and press <strong>Apply Content</strong>. Then select any text in the editor and try <strong>Shorten</strong>, <strong>Make it more formal</strong> or{' '}
-        <strong>Fix grammar &amp; spelling</strong>.
+        Press <strong>Apply to Composer</strong>, then select any text to ask for inline changes.
       </>,
     ],
   },
@@ -68,7 +69,7 @@ const SCENARIOS = [
       <CopyBlock key="p" text={PROMPTS.describe} />,
       <>Answer the questions. Choose Yes for the brand kit to see the header and footer.</>,
       <>
-        Press <strong>Apply Content</strong>, then select a sentence and ask for <strong>Shorten</strong> or <strong>Make it more formal</strong>.
+        Press <strong>Apply to Composer</strong>, then select any text to ask for inline changes.
       </>,
     ],
   },
@@ -84,10 +85,12 @@ const SCENARIOS = [
         <a className="te-guide-link" href={TEMPLATE_DOC.href} download={TEMPLATE_DOC.name}>
           {TEMPLATE_DOC.name}
         </a>
-        , attach it and send. Mira places the content in the template with the brand header and footer.
+        , attach it in Mira and send this with it:
       </>,
+      <CopyBlock key="d" text={PROMPTS.templateDoc} />,
+      <>Mira fits the document into the template's sections, with the brand header and footer.</>,
       <>
-        Press <strong>Apply Content</strong>, then select any text to ask for inline changes.
+        Press <strong>Apply to Composer</strong>, then select any text to ask for inline changes.
       </>,
     ],
   },
@@ -97,7 +100,9 @@ const SCENARIOS = [
     intro: 'Start from something already sent and tell Mira what should change.',
     steps: [
       <CopyBlock key="p" text={PROMPTS.outreach} />,
-      <>Then paste the changes:</>,
+      <>
+        Mira asks which one. Pick <strong>Q3 Earnings Media Alert</strong> and submit, then paste the changes:
+      </>,
       <CopyBlock key="c" text={PROMPTS.outreachChanges} />,
     ],
   },
@@ -109,9 +114,13 @@ const SCENARIOS = [
       <>If the message is empty, paste this:</>,
       <CopyBlock key="t" text={PROMPTS.inlineText} />,
       <>
-        Select a sentence and pick <strong>Shorten</strong>, <strong>Make it more formal</strong> or type a request like "Replace Austin with Denver".
+        Select a sentence and pick <strong>Shorten</strong>, <strong>Make it more formal</strong> or type your own request.
       </>,
       <>Mira shows before and after. Apply or discard it. Undo is in the snackbar.</>,
+      <>
+        Other requests that work: <strong>make it more impactful</strong>, <strong>simplify the wording</strong>, <strong>make it more positive</strong>, <strong>add urgency</strong>,{' '}
+        <strong>add a call to action</strong>, <strong>personalize it</strong>, <strong>expand it</strong>, <strong>rephrase it</strong>, <strong>title case</strong>.
+      </>,
     ],
   },
 ];
